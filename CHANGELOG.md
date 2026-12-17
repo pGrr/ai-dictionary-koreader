@@ -1,5 +1,10 @@
 # Changelog
 
+## Response language option & auto-update disabled (2026-12-17)
+
+- **Response language**: new setting under *AI Dictionary settings → Response language*. Choose *Book language (automatic)* (default, previous behaviour), *English*, *Italiano* or *Español*. When a language is forced, AI Explain, AI Simplify, AI Dictionary (including section labels) and the lookups report answer in that language. IPA pronunciation still refers to the book's language. Stored as `response_language` in `configuration.lua`.
+- **Automatic updates disabled**: the startup update check is off (`AUTO_UPDATE_ENABLED = false` in `updater.lua`). It now points at the `pGrr/ai-dictionary-koreader` fork; re-enable it by flipping the constant or adding `auto_update = true` to `configuration.lua`. The fork needs GitHub releases tagged with the version (e.g. `v2.2`).
+
 ## Multilingual Support (2026-06-26)
 
 **Commit**: `33b1bc9` — *Added multilingual support – adapts to the current book's language for outputs and KOReader user's language for settings*
