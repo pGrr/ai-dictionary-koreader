@@ -192,6 +192,8 @@ local PLUGIN_TRANSLATIONS = {
         ["Please enter a valid non-nil Lua value."] = "Inserisci un valore Lua valido e non-nil.",
         ["Setting names must be Lua identifiers."] = "I nomi delle impostazioni devono essere identificatori Lua.",
         ["That setting already exists."] = "Questa impostazione esiste già.",
+        ["Response language"] = "Lingua della risposta",
+        ["Book language (automatic)"] = "Lingua del libro (automatica)",
     },
     fr = {
         ["AI Explain"] = "Explication IA",
@@ -243,6 +245,8 @@ local PLUGIN_TRANSLATIONS = {
         ["set"] = "definido",
         ["Edit"] = "Editar",
         ["Set"] = "Definir",
+        ["Response language"] = "Idioma de la respuesta",
+        ["Book language (automatic)"] = "Idioma del libro (automático)",
     },
     pt = {
         ["AI Explain"] = "Explicação IA",

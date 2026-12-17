@@ -82,6 +82,17 @@ local function bl_escape_replacement(s)
     return (s:gsub("%%", "%%%%"))
 end
 
+-- Optional override of the language the AI answers in.
+-- "auto" (default) follows the book's language; any other code forces that language.
+local RESPONSE_LANGUAGE_KEY = "response_language"
+local RESPONSE_LANGUAGE_OPTIONS = {
+  { code = "auto", label = "Book language (automatic)" },
+  { code = "en", label = "English" },
+  { code = "it", label = "Italiano" },
+  { code = "es", label = "Español" },
+}
+local RESPONSE_LANGUAGE_NAMES = { en = "English", it = "Italian", es = "Spanish" }
+
 local CORE_CONFIGURATION_KEYS = { "api_key", "provider", "model" }
 local CORE_CONFIGURATION_KEY_SET = {
   api_key = true,
@@ -166,6 +177,23 @@ local function load_configuration()
     provider = "https://api.openai.com/v1/chat/completions",
     model = "gpt-5-nano",
   }
+end
+
+local function get_response_language_override()
+  local code = load_configuration()[RESPONSE_LANGUAGE_KEY]
+  if type(code) == "string" and RESPONSE_LANGUAGE_NAMES[code] then
+    return code
+  end
+  return nil
+end
+
+-- Returns the language code the AI should answer in, and the instruction to append to prompts.
+local function resolve_response_language(book_lang_code)
+  local override = get_response_language_override()
+  if override then
+    return override, " Answer entirely in " .. RESPONSE_LANGUAGE_NAMES[override] .. "."
+  end
+  return book_lang_code, bl_get_ai_language_instruction(book_lang_code)
 end
 
 local function is_array(value)
@@ -485,7 +513,8 @@ function AskGPT:Query(_reader_highlight_instance, dialog_title, preface_with_sel
   end
   author = (author and author ~= "" and author) or "Unknown Author"
 
-  local lang_code = bl_detect(ui)
+  local book_lang_code = bl_detect(ui)
+  local lang_code, language_instruction = resolve_response_language(book_lang_code)
   lastBookLanguage = lang_code
   lastDictionarySectionLabels = bl_get_dictionary_labels(lang_code)
 
@@ -538,8 +567,9 @@ function AskGPT:Query(_reader_highlight_instance, dialog_title, preface_with_sel
     ["{selection}"] = safeHighlightedText,
     ["{context}"] = safeSelectionInContext,
     ["{language_name}"] = bl_get_name(lang_code),
-    ["{language_instruction}"] = bl_get_ai_language_instruction(lang_code),
-    ["{pronunciation_language}"] = bl_get_pronunciation_language(lang_code),
+    ["{language_instruction}"] = language_instruction,
+    -- Pronunciation always refers to the word as it appears in the book.
+    ["{pronunciation_language}"] = bl_get_pronunciation_language(book_lang_code),
     ["{definition_label}"] = dictionary_labels[1],
     ["{example_label}"] = dictionary_labels[2],
     ["{synonyms_label}"] = dictionary_labels[3],
@@ -672,7 +702,7 @@ function AskGPT:generateLookupsReport(timeframe)
     return
   end
 
-  local lang_code = bl_detect(self.ui)
+  local lang_code, language_instruction = resolve_response_language(bl_detect(self.ui))
   lastBookLanguage = lang_code
 
   local report_viewer = ChatGPTViewer:new {
@@ -687,7 +717,7 @@ function AskGPT:generateLookupsReport(timeframe)
 
   UIManager:scheduleIn(0.01, function()
     local report_prompt = LookupsReport.build_prompt(entries, timeframe)
-    report_prompt = report_prompt .. bl_get_ai_language_instruction(lang_code)
+    report_prompt = report_prompt .. language_instruction
     lastQuery = report_prompt
     lastPrefaceWithSelection = false
     lastTitleCaseSelection = ""
@@ -876,10 +906,41 @@ function AskGPT:deleteConfigurationValue(key)
   self:saveConfiguration(configuration)
 end
 
+function AskGPT:getResponseLanguageMenuItem()
+  local sub_items = {}
+  for _, option in ipairs(RESPONSE_LANGUAGE_OPTIONS) do
+    table.insert(sub_items, {
+      text = T_(option.label),
+      radio = true,
+      checked_func = function()
+        return (get_response_language_override() or "auto") == option.code
+      end,
+      callback = function()
+        local configuration = load_configuration()
+        configuration[RESPONSE_LANGUAGE_KEY] = option.code ~= "auto" and option.code or nil
+        self:saveConfiguration(configuration)
+      end,
+    })
+  end
+
+  return {
+    text_func = function()
+      local current = get_response_language_override() or "auto"
+      for _, option in ipairs(RESPONSE_LANGUAGE_OPTIONS) do
+        if option.code == current then
+          return T_("Response language") .. ": " .. T_(option.label)
+        end
+      end
+      return T_("Response language")
+    end,
+    sub_item_table = sub_items,
+  }
+end
+
 function AskGPT:getSettingsMenuItems()
   local configuration = load_configuration()
   local items = {}
-  local written = {}
+  local written = { [RESPONSE_LANGUAGE_KEY] = true }
 
   local function add_value_item(key)
     local value = configuration[key]
@@ -909,6 +970,8 @@ function AskGPT:getSettingsMenuItems()
   for _, key in ipairs(CORE_CONFIGURATION_KEYS) do
     add_value_item(key)
   end
+
+  table.insert(items, self:getResponseLanguageMenuItem())
 
   local custom_keys = {}
   for key, _ in pairs(configuration) do

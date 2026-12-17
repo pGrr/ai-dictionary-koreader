@@ -14,7 +14,15 @@ local book_language_ok, book_language = pcall(require, "book_language")
 local T_ = book_language_ok and book_language and book_language.translate_ui or _
 
 local REQUEST_TIMEOUT_SECONDS = 10
-local REPO_OWNER = "SahandMalaei"
+
+-- Automatic updates are disabled for now.
+-- To re-enable them, set AUTO_UPDATE_ENABLED to true (or add
+-- `auto_update = true` to configuration.lua). Updates are fetched from the
+-- GitHub releases of REPO_OWNER/REPO_NAME, which points at the pGrr fork,
+-- not the original SahandMalaei project. The fork must publish GitHub
+-- releases tagged with the version number (e.g. "v2.2") for updates to work.
+local AUTO_UPDATE_ENABLED = false
+local REPO_OWNER = "pGrr"
 local REPO_NAME = "ai-dictionary-koreader"
 local LATEST_RELEASE_URL = "https://api.github.com/repos/" .. REPO_OWNER .. "/" .. REPO_NAME .. "/releases/latest"
 local PLUGIN_DIR_NAME = "AI_Dictionary.koplugin"
@@ -323,11 +331,24 @@ function Updater:getPluginDir()
   return PLUGIN_DIR_NAME
 end
 
+local function is_auto_update_enabled()
+  package.loaded["configuration"] = nil
+  local ok, config = pcall(function() return require("configuration") end)
+  if ok and type(config) == "table" and type(config.auto_update) == "boolean" then
+    return config.auto_update
+  end
+  return AUTO_UPDATE_ENABLED
+end
+
 function Updater:checkOnStartup()
   if self.checked then
     return
   end
   self.checked = true
+
+  if not is_auto_update_enabled() then
+    return
+  end
 
   if not NetworkMgr:isOnline() then
     return
